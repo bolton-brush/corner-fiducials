@@ -18,10 +18,46 @@ __version__ = "0.1.0a2"
 
 
 def detect(image, *, templates=None, config=None):
-    """Return named/template hypotheses; input is a 2-D NumPy pixel array.
+    """Propose four-mark groups matching documented AAOF reference patterns.
 
-    Coordinates use the input array's exact axes, zero-based x right/y down.
-    Every result requires review; ambiguities and multiple explanations are retained.
+    Parameters
+    ----------
+    image : numpy.ndarray
+        Finite real integer/float grayscale array, shape (height, width), each
+        dimension at least 24. Read-only and non-contiguous arrays are accepted.
+        Caller pixels are never modified. No file decoding or orientation is done.
+    templates : str or iterable of str, optional
+        Catalogue IDs to consider; None selects all entries. Collection aliases
+        with identical coordinates describe one geometric pattern.
+    config : DetectorConfig, optional
+        Extraction, search and review-priority settings; None uses defaults.
+
+    Returns
+    -------
+    DetectionResult
+        Retained candidates, proposed groups, alternatives, review priorities,
+        warnings and limits. Coordinates are native zero-based input pixels,
+        x right/y down. Every group requires review. No complete fit yields
+        status='not_found' and an empty sets tuple, with candidates retained.
+
+    Raises
+    ------
+    TypeError
+        If image is not a NumPy array or has an unsupported dtype.
+    ValueError
+        If shape/pixels are invalid, or template IDs are unknown/empty.
+
+    Notes
+    -----
+    Guided local searching proposes B/C anchors and searches only A/D windows;
+    missing B/C candidates need not be recovered. A/B/C/D are reference labels,
+    not fixed screen corners. Scores are heuristics, not probabilities.
+
+    Examples
+    --------
+    >>> import numpy as np
+    >>> detect(np.zeros((100, 100), dtype=np.uint16)).status
+    'not_found'
     """
     cfg = config or DetectorConfig()
     # Validate requested template IDs even on blank images.

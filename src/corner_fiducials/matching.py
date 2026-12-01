@@ -18,6 +18,39 @@ from .prioritization import prioritize_sets
 
 
 def match_candidates(candidates, image_shape, *, templates=None, config=None):
+    """Fit reference patterns to caller-supplied possible mark locations.
+
+    Parameters
+    ----------
+    candidates : iterable of Candidate
+        Finite in-bounds x/y pixels, scores in [0, 1], positive finite radii.
+    image_shape : tuple of int
+        Positive (height, width) in the candidates' coordinate system.
+    templates : str or iterable of str, optional
+        Catalogue IDs to consider; None selects all entries.
+    config : DetectorConfig, optional
+        Matching limits and review settings; None uses defaults.
+
+    Returns
+    -------
+    DetectionResult
+        Candidates, four-point proposals, competing explanations and warnings.
+        Hypothesis indices reference result.candidates after any cap/sort.
+        No match yields status='not_found' with candidates preserved.
+
+    Raises
+    ------
+    TypeError
+        If an item is not a Candidate.
+    ValueError
+        If shape/candidate values or template selection are invalid.
+
+    Notes
+    -----
+    No pixels are accessed and no missing marks are recovered. Matching uses
+    translation, rotation, reflection and uniform scale, not an affine fit.
+    All proposals require review; template compatibility is not collection origin.
+    """
     cfg = config or DetectorConfig()
     if len(image_shape) != 2 or any(
         type(x) not in (int, np.int64, np.int32) or x <= 0 for x in image_shape

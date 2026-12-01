@@ -1,34 +1,71 @@
-# AAOF template provenance
+# Reference shapes and their source
 
-Reference: *Scaled Measurements from the AAOF Legacy Collection Images*, v1.9, 2022-02-28.
-`data/templates.json` records the exact SHA256 of the supplied PDF. Page numbers below are
-1-based PDF pages including the cover; printed page numbers are one lower. Original
-millimetre coordinates are stored in **A,B,C,D** order without rounding or normalization.
-The matcher reflects the Cartesian y axis only when comparing with image-array coordinates.
+The detector compares four observed image marks with reference coordinates in millimetres.
+A **template** is the four-point pattern made by a punching device (or the optical marking
+pattern for early Oregon films). A **collection** is the historical study that supplied an
+image. Several collections used the same pattern, so a geometric match cannot identify
+the collection.
 
-| ID | Collection / scope | PDF pages | Special handling |
+## Obtain the source document
+
+The catalogue was transcribed from *Scaled Measurements from the AAOF Legacy Collection
+Images*, **v1.9, 2022-02-28**, published by the AAOF Legacy Collection. The official download is
+[AAOFScaledMeasurement.pdf](https://www.aaoflegacycollection.org/AAOF_Images/AAOFScaledMeasurement.pdf).
+That URL currently serves a newer cover version (v2.1, 2025-12-12), so it must not be described
+as an exact copy of the v1.9 source. For the historical v1.9 file, request that version from
+the AAOF Legacy Collection using the contact details on its website or from a maintainer
+who has the source copy. The historical file is not bundled in this repository.
+
+The exact source used has SHA256
+`f9ea054283a0f6ea17fed1bd2185c7af0c1991898ce7a579c726c484ca15ea8c`.
+Its title, version, date and checksum are recorded under `source` in
+[`src/corner_fiducials/data/templates.json`](../src/corner_fiducials/data/templates.json).
+Use the checksum to establish that a local PDF is the same source before checking the
+transcription. Do not replace the catalogue from a newer document without reviewing the
+coordinate and scope changes.
+
+Coordinates in that JSON file retain the reference's A/B/C/D names, original signs and
+millimetre values. The reference illustration normally puts B/C above A/D, but the detector
+allows rotated and mirrored images. Its A/B/C/D names do not mean array top-left, top-right,
+bottom-right and bottom-left. Page numbers below count PDF pages including the cover;
+printed page numbers are one lower.
+
+## Eight unique coordinate tables, used by ten collection entries
+
+| Reference pattern / API selector(s) | Collections using the table | v1.9 PDF pages | Scope and cautions |
 |---|---|---|---|
-| `iowa` | Iowa Growth | 4 | Near-symmetry can make names ambiguous. |
-| `mathews` | Mathews Growth | 4 | The PDF flags one website identification error. |
-| `forsyth_twin_original` | Original pinpoint Forsyth Twin films | 5 | Not the inconsistent 90 subjects added in 2018. |
-| `fels` | Fels Longitudinal | 5 | Identical coordinates to original Forsyth and ordinary Oregon. |
-| `denver` | Denver Growth | 5–6 | D=(228.4,7.3) is continued at the top of PDF page 6. |
-| `michigan` | Michigan Growth | 6 | Use outer four corners when five marks per side are present. |
-| `oregon_optical` | Nine early optical-pattern Oregon subjects | 6 | Optical circle/cross appearance remains experimentally supported. |
-| `oregon` | Remaining Oregon Growth subjects | 6 | Identical to original Forsyth/Fels. |
-| `burlington` | Burlington Growth | 7 | Older deliveries can have different DPI; pre-v1.2 tables were corrected. |
-| `bolton_brush` | Bolton-Brush Growth | 7–8 | Supports reversed punch-template placement. |
+| `iowa` | Iowa Growth | 4 | Almost rectangular: rotations/reflections can give nearly equal fits with different A/B/C/D names. |
+| `mathews` | Mathews Growth | 4 | The source reports that Subject 001, Image 10 was incorrectly identified on the AAOF Legacy Collection website; this is a source-image identification note, not a detector result. |
+| `forsyth_twin_original`, `fels`, `oregon` | Original pinpoint Forsyth Twin, Fels Longitudinal, remaining Oregon Growth subjects | 5–6 | Exactly identical four-point coordinates; one geometric pattern with three collection aliases. |
+| `denver` | Denver Growth | 5–6 | The D row continues on page 6: D=(228.4, 7.3) mm. Some full-size images have no visible marks. |
+| `michigan` | Michigan Growth | 6 | The source specifies the outer four corners when five marks per side are present. The detector warns; it does not certify outermost selection. |
+| `oregon_optical` | Early optical Oregon subjects 015, 058, 133, 134, 183, 240, 242, 277, 295 | 6 | A wider circle/cross pattern, distinct from ordinary Oregon. Real optical localization remains unvalidated. |
+| `burlington` | Burlington Growth | 7 | Some older deliveries were 223 dpi. Reference versions before v1.2 had incorrect coordinates. |
+| `bolton_brush` | Bolton-Brush Growth | 7–8 | The punching template could be placed in reverse. Matching tries reflected placements. |
 
-The two standard/reversed Bolton-Brush right-side distances are approximately 159.6 and
-152.5 mm. Those refer to the PDF's illustrated orientations. An arbitrarily rotated input
-must first be matched to a physical label assignment; its screen-right edge is not assumed
-to be CD. Anatomical skull orientation is a separate question and is not inferred.
+`get_templates()` retains ten source entries so existing collection selectors and provenance
+remain available. Matching already groups the three exactly identical tables and evaluates
+them once. A hypothesis for their shared pattern lists all selected aliases in
+`template_types`; it is one pattern explanation, not three different detected devices.
+Restricting `templates` to one alias restricts the returned aliases too; it supplies prior
+knowledge rather than evidence that the image came from that collection.
 
-Nominal scan DPI is metadata, not a universal pixel-to-mm assumption. Images can have been
-resized or scanned anisotropically. Compatible dimensionless geometry does not establish
-identical physical dimensions, collection identity or a clinically valid scale.
+## Similar shapes and limits of identification
 
-Richardson has no coordinate table in this document. Likewise, no single consistent table
-is supplied for the later Forsyth cohort. Such input can still return compatible geometries
-as tentative hypotheses, but this library does not invent a `richardson`/later-Forsyth template
-or claim that its data provenance has been identified.
+The Iowa table is approximately rectangular. For example, its two long horizontal edges
+are about 275 mm and its vertical edges about 222 mm; small deviations from a rectangle can
+be comparable to pixel localization error. Reversing the letter assignment may therefore
+fit almost as well. This is why a match can have ambiguous names even with a single table.
+Other distinct tables, including Bolton-Brush and the shared Forsyth/Fels/Oregon pattern,
+are also close enough to compete under image noise.
+
+For Bolton-Brush, the reference's standard and reversed illustrations have a right-side
+distance of about 159.6 mm and 152.5 mm, respectively. These are sides in those illustrated
+placements; an arbitrary array's screen-right edge is not automatically C–D. The library
+does not infer the skull's anatomical orientation.
+
+The source gives no coordinate table for Richardson or a single consistent pattern for
+the 90 Forsyth subjects added in 2018. No fixed pattern is invented for those cases.
+`nominal_dpi` records source metadata, not an instruction to assume a particular pixel scale.
+Resizing and unequal scanner scales can change the image geometry. A compatible pattern
+and a fitted scale do not establish collection origin or anatomical calibration.

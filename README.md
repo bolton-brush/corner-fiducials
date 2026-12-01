@@ -1,115 +1,121 @@
 # corner-fiducials
 
-A Python library that returns corner-fiducial **hypotheses** from a grayscale pixel array.
-It uses deterministic, classical image analysis: multiscale bright/dark spot detection followed
-by geometric matching against the coordinate tables in AAOF *Scaled Measurements* v1.9.
-There is no neural model, random sampling, private training data, image-file API or network call
-in the library. Results preserve uncertain names, indistinguishable templates and competing
-punch groups instead of treating every match as a confirmed detection.
+Find possible corner reference marks in a grayscale radiograph and compare their positions
+with known AAOF punching patterns. The Python library takes an existing pixel array and
+returns groups of four observed spots, possible A/B/C/D assignments, compatible template
+IDs and warnings. A person must inspect the proposals before using them.
 
-**Status: experimental alpha (`0.1.0a2`).** Implementation and synthetic tests are available. A small manually reviewed development pilot has informed review prioritization; it is not independent accuracy evidence.
-All new template/appearance/multiple-group behavior is not yet independently validated on
-real images. Do not transfer an earlier version's retrospective accuracy to this library.
-See [validation status](docs/validation.md) and [known limitations](docs/uncertainty.md).
+A **fiducial** is a reference mark on the film. Its known position in a punching template
+can help establish image scale. This detector searches for bright/dark spots, then checks
+whether four of them form a documented pattern. It uses image filters and geometric fits,
+without a trained model or external service.
 
-## Install and call
+**Status: experimental proof of concept (`0.1.0a2`).** Synthetic/API tests and a small
+real-image development pilot are available. Independent real-image accuracy, physical
+A/B/C/D identification and measurement calibration have not been established.
+See [validation evidence](docs/validation.md).
+
+## Install and detect marks
+
+From a repository checkout with Python 3.9 or later:
 
 ```sh
 python -m pip install -e '.[dev,examples]'
 ```
 
+The core API accepts NumPy arrays. File decoding is the caller's responsibility; this
+example uses the optional Pillow dependency to open a single-frame grayscale image:
+
 ```python
+import json
 import numpy as np
+from PIL import Image
 from corner_fiducials import detect
 
-# pixels is an already decoded 2-D grayscale NumPy array (uint8/uint16/float).
-# The library never changes the array or reads/writes any image files.
-pixels = np.asarray(your_grayscale_pixels)
-result = detect(pixels)  # all documented coordinate tables
+with Image.open('radiograph.tif') as image:
+    pixels = np.asarray(image).copy()  # image must already be grayscale
+result = detect(pixels)
+print(result.status)
+print(json.dumps(result.to_dict(), indent=2))
 
-# Optional: restrict matching if the punch template is already known.
-result = detect(pixels, templates=["bolton_brush"])
 for group in result.sets:
-    print(group.template_types, group.label_status, group.warnings)
+    print(group.review_priority, group.template_types, group.warnings)
     if group.named_points is not None:
-        print(group.named_points["A"].x, group.named_points["A"].y)
+        print(group.named_points['A'])
     else:
-        # Never mistake a tentative mapping for uniquely identified physical names.
-        print(group.best.fiducials, group.alternatives)
+        print(group.best.fiducials, group.alternatives)  # tentative names
 ```
 
-Output coordinates are **zero-based native input-array pixels**, x right, y down. A/B/C/D are
-physical PDF names and can appear at any image corner. The array's orientation is used exactly
-as supplied; file decoding/orientation belongs to the caller. `result.to_dict()` is JSON-friendly.
-All results currently set `requires_review=True`. Numeric scores are heuristics, not calibrated
-probabilities. A fitted pixels/mm value is provisional, not independently validated calibration.
+`detect` never changes the input array. Coordinates use its exact native pixels: zero-based
+x rightward, y downward. A/B/C/D are the reference document's mark labels; rotation or
+reflection can place them at different screen corners. A match can retain several name
+or template explanations. No complete fit yields `status='not_found'` with the retained
+spot candidates, rather than guessed missing coordinates.
 
-## Templates and multiple punch groups
+If the pattern is known beforehand, restrict the search with
+`detect(pixels, templates='bolton_brush')`. Scores and review priorities rank proposals;
+they are not correctness probabilities. [The API reference](docs/api.md) defines every
+public function, record, configuration field and warning.
 
-The catalogue includes all **ten documented coordinate tables**: Iowa, Mathews, original
-Forsyth Twin, Fels, Denver, Michigan, early optical Oregon, ordinary Oregon, Burlington and
-Bolton-Brush. There are fewer than ten distinct geometries: original Forsyth/Fels/ordinary
-Oregon are identical. Newer Forsyth subjects have no consistent fixed pattern in the PDF;
-Richardson has no coordinate table in this document. No coordinates are invented for either.
-The optical circle/cross extractor is experimental. See [template provenance](docs/templates.md).
+## Review images in a browser
 
-Matching considers arbitrary in-plane rotation and reflection, not a fixed screen-corner
-assignment. Multiple sets can be returned, including overlapping alternative groupings.
-`conflicts_with` and warnings identify shared-point/mixed-group interpretations. These are
-**possible sets**, not a claim that a ghost image contains that many true punchings. Search and
-output bounds are configurable and explicitly reported as `truncated`; unmatched spot
-candidates remain available when no complete template fits. See [the result contract](docs/api.md).
+The existing development review interface is included in English:
 
-## Repository layout
-
-```text
-src/corner_fiducials/   Public API, spot extraction, geometry and result objects
-  data/templates.json  PDF coordinates and source/version/page provenance
-tests/                 Synthetic images and API/geometry regression tests
-examples/              Optional file adapter and synthetic debugging example
-docs/                  Algorithm, API, template notes, uncertainty and validation
-pyproject.toml         Package metadata and dependencies
-tasks.py               Invoke test/build/check/publish targets
-flake.nix / flake.lock  Nix development shell and pinned input
-AGENTS.md              Repository structure and development/documentation rules
+```sh
+python examples/review/start.py --images /path/to/images --state /path/to/review-state
 ```
 
-No private radiographs, human annotation exports or study-source manifests are included.
+Open the printed local address, mark visible groups, save, then reveal detector overlays
+and competing explanations. Source images remain unchanged; observations and predictions
+are stored in the separate state folder. See [review instructions](examples/review/README.md)
+for supported image formats, controls and saved files.
 
-## Develop, build and release
+## Supported patterns and main limitations
+
+The catalogue preserves ten collection entries from AAOF *Scaled Measurements*, v1.9:
+Iowa, Mathews, original Forsyth Twin, Fels, Denver, Michigan, early optical Oregon,
+ordinary Oregon, Burlington and Bolton-Brush. They describe **eight unique coordinate
+tables**. Original Forsyth/Fels/ordinary Oregon share one table, fitted once with three
+collection aliases. Shape compatibility does not establish which collection supplied an
+image. [Template sources](docs/templates.md) groups the entries and explains exceptions.
+
+Matching allows arbitrary image rotation, reflection and one uniform scale factor.
+It does not correct unequal axis scaling, shear or perspective distortion. Local searching
+for a mark missed by whole-image extraction only searches A/D for a proposed B/C anchor
+assignment. The four missing-candidate cases are tested and the limitation is documented.
+
+Several returned groups may represent multiple punchings, competing letter assignments,
+or false combinations involving text/anatomy. Inspect conflicts and alternative explanations;
+do not count every proposal as a real punching. Search/output bounds can omit groups and
+template explanations. [Known limitations](docs/uncertainty.md) explains how to interpret
+those cases, including ambiguous names and provisional scale.
+
+## Development and documentation
 
 ```sh
 invoke test
 invoke build
 invoke check
-# Explicit publishing targets, NOT run by tests or a normal commit:
-invoke publish --repository testpypi
-invoke publish --repository pypi
 ```
 
-Build produces a source distribution and wheel in `dist/`. PyPI publication requires ownership
-of the chosen project name and configured release credentials, or the manual GitHub workflow
-and a configured [Trusted Publisher](https://docs.pypi.org/trusted-publishers/using-a-publisher/).
-Publication has not been executed as part of development. The build workflow follows the
-[Python Packaging User Guide](https://packaging.python.org/en/latest/guides/publishing-package-distribution-releases-using-github-actions-ci-cd-workflows/).
+Tests use synthetic data. Builds create a wheel and source archive; checks do not publish
+them. `nix develop` supplies a locked development environment. See
+[development instructions](docs/development.md) for setup, checks and optional publication.
 
-For Nix users with `nix-command` and `flakes` enabled:
+| Location | Purpose |
+|---|---|
+| `src/corner_fiducials/` | Array API, spot extraction, matching and result records. |
+| `src/corner_fiducials/data/templates.json` | Source coordinates, collection aliases and provenance. |
+| `tests/` | Synthetic/API regression and review-workflow tests. |
+| `examples/` | File adapter, synthetic example and local review interface. |
+| [docs/](docs/README.md) | Method walkthrough, API, reference sources and validation evidence. |
 
-```sh
-nix develop
-invoke test
-invoke build --no-isolation
-```
-
-If those Nix features are not enabled in your installation, use
-`nix --extra-experimental-features 'nix-command flakes' develop` without changing global
-settings. The shell supplies Python, NumPy, OpenCV, SciPy and build/test tools; no image data
-are downloaded. See [development details](docs/development.md).
+No radiographs, human annotation exports, source inventories or credentials are bundled.
 
 ## Reference
 
-AAOF Legacy Collection, *Scaled Measurements from the AAOF Legacy Collection Images*, v1.9,
-2022-02-28. Coordinates, the continued Denver row and collection-specific exceptions were
-checked against the supplied PDF. Exact PDF SHA256 and 1-based PDF page numbers are in the
-catalogue. The PDF itself is not redistributed. Detection identifies a compatible punch shape;
-it cannot establish the study collection when multiple collections share that shape.
+The catalogue source is AAOF Legacy Collection, *Scaled Measurements from the AAOF Legacy
+Collection Images*, v1.9 (2022-02-28). The
+[official PDF download](https://www.aaoflegacycollection.org/AAOF_Images/AAOFScaledMeasurement.pdf)
+now serves a newer version. [Template provenance](docs/templates.md) gives the historical
+source checksum, retrieval guidance and page numbers.

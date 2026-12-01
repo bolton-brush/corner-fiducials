@@ -34,6 +34,36 @@ def normalize_pixels(image: np.ndarray) -> np.ndarray:
 def find_candidates(
     image: np.ndarray, *, config: Optional[DetectorConfig] = None
 ) -> tuple[Candidate, ...]:
+    """Find possible bright/dark reference marks in a grayscale array.
+
+    Parameters
+    ----------
+    image : numpy.ndarray
+        Finite real integer/float 2-D array, at least 24 by 24 pixels. Read-only
+        and non-contiguous arrays are accepted; pixels are never modified.
+    config : DetectorConfig, optional
+        Whole-image filter scales and candidate budget. None uses defaults.
+
+    Returns
+    -------
+    tuple of Candidate
+        Appearance-ranked spots in zero-based native pixels, x right/y down.
+        Empty for no retained evidence. Radius is filter scale, not hole size.
+        Reaching max_candidates may mean omitted spots; this function does not
+        return limit warnings. Use detect for the full result contract.
+
+    Raises
+    ------
+    TypeError
+        If image is not a NumPy array or has an unsupported dtype.
+    ValueError
+        If image is not 2-D, is too small or contains nonfinite values.
+
+    Notes
+    -----
+    This function performs only whole-image extraction, without guided local
+    search, template fitting, A/B/C/D naming or group review priorities.
+    """
     cfg = config or DetectorConfig()
     g = normalize_pixels(image)
     h, w = g.shape

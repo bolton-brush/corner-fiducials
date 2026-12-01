@@ -1,31 +1,78 @@
-# Development and releases
+# Developing and checking the library
 
-Use Python 3.9+ and `python -m pip install -e '.[dev,examples]'`. Core dependencies are NumPy,
-headless OpenCV and SciPy. Pillow is optional and used only in examples. The public API can
-be imported by other packages without importing file adapters or starting a server.
+This page is for contributors working from a repository checkout. The package provides an
+array-only detector; optional examples decode files and run a local review UI outside the
+core library. Python 3.9 or later is required. No image dataset is downloaded by installation.
 
-`invoke test` runs synthetic/API tests. `invoke build` produces wheel/sdist via PEP 517;
-`invoke build --no-isolation` uses an already prepared environment. `invoke check` checks
-those artifacts with Twine. The CI workflow configures the same checks; configuration is
-not evidence that a remote run has passed.
+## Set up and run tests
 
-`nix develop` supplies the interpreter and dependencies through `flake.nix`/`flake.lock`.
-It assumes the Nix installation has `nix-command` and `flakes` enabled. Otherwise use the
-command-line feature flags documented in README; do not silently change a user's settings.
-The shell follows the standard [Python environment pattern](https://nix.dev/guides/recipes/python-environment.html).
+From the repository root, create an environment and install development/example dependencies:
 
-Publication is separate from testing/committing. `invoke publish` defaults to TestPyPI;
-`invoke publish --repository pypi` is explicit. These require configured account credentials
-and ownership/availability of the project name. No passwords or tokens belong in Git.
-Alternatively, manually dispatch `publish-distribution` after configuring the relevant
-PyPI/TestPyPI Trusted Publisher and matching GitHub environment (`pypi` or `testpypi`).
-The workflow uses the [PyPA release guidance](https://packaging.python.org/en/latest/guides/publishing-package-distribution-releases-using-github-actions-ci-cd-workflows/).
-Nothing uploads to a package index merely because a commit is pushed.
+```sh
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[dev,examples]'
+invoke test
+```
 
-When changing code, update the corresponding docs and tests. Never publish private image
-fixtures, old human annotations or source-inventory manifests. Real-image validation belongs
-in an ignored local directory and must report its cohort, label independence, thresholds,
-per-point errors, full-set error rate, missing detections and ambiguous/mixed-set behavior.
-A previously inspected or tuned cohort is development evidence, not an independent test.
+NumPy, headless OpenCV and SciPy are core dependencies. Pillow is used by file/UI examples.
+`invoke test` runs synthetic/API regression tests. For the existing image review interface,
+see [examples/review/README.md](../examples/review/README.md).
 
-CI pins Ubuntu 24.04, whose official setup-python manifest provides all matrix versions, rather than following the moving ubuntu-latest image. Matrix fail-fast is disabled so one environment cannot cancel the others. Checkout/setup-python use Node 24 action releases. The initial remote run failed during Python 3.9 provisioning on Ubuntu 26.04, before any package tests ran; see the [workflow history](https://github.com/bolton-brush/corner-fiducials/actions/workflows/tests.yml) for subsequent executed results.
+Alternatively, with Nix and its `nix-command` and `flakes` features enabled:
+
+```sh
+nix develop
+invoke test
+invoke build --no-isolation
+```
+
+If those features are disabled, enter with
+`nix --extra-experimental-features 'nix-command flakes' develop` without changing global
+settings. `flake.lock` pins the Nix input. The shell supplies Python, numerical dependencies
+and build/test tools; it does not supply image data.
+
+## Check a distribution
+
+```sh
+invoke build
+invoke check
+```
+
+`invoke build` uses the PEP 517 build frontend to create a wheel and source archive in
+`dist/`. `--no-isolation` uses dependencies already installed in the environment.
+`invoke check` runs Twine metadata checks on those files; it does not upload them.
+Also check that an installed wheel can import the package and load `get_templates()`.
+The HTML review interface is included in the source archive and run from the checkout,
+not imported by the library.
+
+The GitHub test workflow runs on Ubuntu 24.04 with Python 3.9, 3.11, 3.12 and 3.13. Jobs run
+independently. See [workflow results](https://github.com/bolton-brush/corner-fiducials/actions/workflows/tests.yml)
+for executed runs. The first historical run failed while provisioning Python 3.9 on Ubuntu
+26.04 before tests started; workflow configuration itself does not demonstrate a passing run.
+
+## Maintain the public contract
+
+When changing behavior, schemas, thresholds or template data, update the affected API
+reference, docstrings, examples and tests. Keep coordinates in the exact caller-array axes;
+do not add file/network access to the core API or mutate caller pixels. Document ambiguity,
+conflicts and search bounds. Synthetic fixtures check behavior; performance claims require
+independent real-image evidence as described in [validation.md](validation.md).
+
+Do not commit local image folders, annotation exports, source inventories, credentials or
+machine-specific paths. The example accepts user-supplied folders and writes review state
+to a separate local directory.
+
+## Optional future package publication
+
+This proof of concept has not been published to a package index and has no release notes.
+Publication commands are available for a maintainer's later explicit release decision:
+
+```sh
+invoke publish --repository testpypi
+invoke publish --repository pypi
+```
+
+They require project ownership and configured credentials. The manual `publish-distribution`
+workflow instead requires a matching GitHub environment and configured PyPI/TestPyPI Trusted
+Publisher. Tests and ordinary pushes do not upload a package. Never put credentials in Git.

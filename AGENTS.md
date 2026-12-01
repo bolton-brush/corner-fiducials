@@ -5,7 +5,7 @@
 - `src/corner_fiducials/data/templates.json`: manually transcribed AAOF PDF coordinate tables.
 - `tests/`: reproducible synthetic/API tests. No private radiographs or labels.
 - `examples/`: optional decoding/debug adapters; these are not library dependencies.
-- `docs/`: API, algorithm, template provenance, uncertainty and validation notes.
+- `docs/`: start at README.md; API, algorithm, template sources, uncertainty and validation evidence.
 - `tasks.py`, `pyproject.toml`, `flake.nix`: development, build and explicit release targets.
 
 ## Development
@@ -17,7 +17,7 @@ TestPyPI/PyPI publication is an explicit release action, not part of testing or 
 - The public API takes an existing 2-D pixel array. Do not add filename decoding or file writes
   to `detect`, `find_candidates`, or `match_candidates`.
 - Never mutate caller pixels. Coordinates are zero-based x/y in the caller's current array.
-- A/B/C/D are physical PDF labels, not fixed screen-corner names. Keep uncertain name mappings
+- A/B/C/D are the source reference document's mark labels, not fixed screen-corner names. Keep uncertain name mappings
   and indistinguishable template identities explicit. Scores are not probabilities.
 - Multiple hypotheses can be overlapping/mixed groups. Preserve conflict and truncation flags;
   do not turn ghosting into automatic exclusion or assert distinct sets are ground truth.

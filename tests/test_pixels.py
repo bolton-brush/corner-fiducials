@@ -102,17 +102,22 @@ def test_noncontiguous_array():
     assert detect(im[:, ::-1], templates=["bolton_brush"]).sets
 
 
-def test_geometry_guidance_recovers_a_missing_observed_spot():
+@pytest.mark.parametrize("missing", range(4), ids=list("ABCD"))
+def test_geometry_guidance_documents_each_missing_candidate_case(missing):
     from corner_fiducials.guidance import augment_candidates
 
-    p = transformed(get_templates(["bolton_brush"])[0])
-    im = render(p)
-    initial = tuple(Candidate(*v) for v in p[1:])
+    p = transformed(get_templates("bolton_brush")[0])
+    im = render(p)  # All four marks remain present in the pixels.
+    initial = tuple(Candidate(*v) for j, v in enumerate(p) if j != missing)
     cs, used, limited = augment_candidates(
         im, initial, ["bolton_brush"], DetectorConfig()
     )
-    assert used and any(np.hypot(c.x - p[0, 0], c.y - p[0, 1]) < 3 for c in cs)
-    assert match_candidates(cs, im.shape, templates=["bolton_brush"]).sets
+    recovered = any(np.hypot(c.x - p[missing, 0], c.y - p[missing, 1]) < 3 for c in cs)
+    matched = bool(match_candidates(cs, im.shape, templates=["bolton_brush"]).sets)
+    # Current guidance always seeds B/C and searches A/D, not all missing corners.
+    assert used == (missing in (0, 3))
+    assert recovered == (missing in (0, 3))
+    assert matched == (missing in (0, 3))
 
 
 def test_guidance_does_not_fabricate_expected_center_without_pixel_evidence():
